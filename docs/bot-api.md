@@ -104,7 +104,7 @@ Both the user id and the ACI must match an active link. Cache the token until sh
 - Events are oldest first, at most `limit` (max 500) per call; keep calling while you get a full page.
 - On `unlinked`: drop cached mappings and sessions for that user and ACI, and tell the ACI "Your Signal account is no longer linked to …" unless the reason is `replaced` (already handled from the `/activate` response).
 - Reasons for `unlinked`: `manual` (by someone with `manage_signal_bot`), `self`, `replaced`, `user_removed`, `user_deleted`, `access_lost` (all DT roles removed).
-- Events are kept for 30 days.
+- Events are kept for 30 days. The newest one is always kept, so ids never start over.
 
 ### `GET /status`
 

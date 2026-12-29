@@ -80,12 +80,15 @@ class UserHooksTest extends TestCase {
         $this->assertNotNull( DT_Signal_Bot_Links::get_aci( $user_id ) );
     }
 
-    public function test_housekeeping_deletes_old_link_events() {
+    public function test_housekeeping_deletes_old_link_events_but_keeps_the_newest() {
         global $wpdb;
         $this->link_user( $this->create_dt_user(), $this->random_aci() );
+        $this->link_user( $this->create_dt_user(), $this->random_aci() );
+        $latest = DT_Signal_Bot_Link_Events::latest_id();
         $table = DT_Signal_Bot_Schema::link_events_table();
         $wpdb->query( $wpdb->prepare( "UPDATE $table SET created_at = %d", time() - 31 * DAY_IN_SECONDS ) ); // phpcs:ignore
         DT_Signal_Bot_Cron::run();
-        $this->assertSame( 0, DT_Signal_Bot_Link_Events::latest_id() );
+        // The newest row stays so the ids, which are the bot's cursor, can't start over.
+        $this->assertSame( [ $latest ], array_column( DT_Signal_Bot_Link_Events::since( 0 ), 'id' ) );
     }
 }

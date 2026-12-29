@@ -64,11 +64,16 @@ class DT_Signal_Bot_Link_Events {
         return (int) $wpdb->get_var( "SELECT MAX(id) FROM $table" );
     }
 
+    /**
+     * Deletes old events, but always keeps the newest one. Before MySQL 8.0 and MariaDB 10.2.4,
+     * restarting the database with an empty table starts the ids at 1 again, and a bot holding a
+     * higher cursor would miss every event until the ids passed it.
+     */
     public static function housekeeping(): void {
         global $wpdb;
         $table = DT_Signal_Bot_Schema::link_events_table();
         $cutoff = time() - DT_Signal_Bot_Settings::LINK_EVENT_RETENTION_DAYS * DAY_IN_SECONDS;
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-        $wpdb->query( $wpdb->prepare( "DELETE FROM $table WHERE created_at < %d", $cutoff ) );
+        $wpdb->query( $wpdb->prepare( "DELETE FROM $table WHERE created_at < %d AND id < %d", $cutoff, self::latest_id() ) );
     }
 }
