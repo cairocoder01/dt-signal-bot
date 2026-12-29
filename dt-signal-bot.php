@@ -6,7 +6,7 @@
  * Text Domain: dt-signal-bot
  * Domain Path: /languages
  * Version:  0.1.0
- * Author URI: https://github.com/DiscipleTools
+ * Author URI: https://github.com/cairocoder01
  * GitHub Plugin URI: https://github.com/cairocoder01/dt-signal-bot
  * Requires at least: 4.7.0
  * Requires PHP: 8.2
