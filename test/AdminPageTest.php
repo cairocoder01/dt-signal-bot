@@ -25,7 +25,8 @@ class AdminPageTest extends TestCase {
     public function test_bot_link_accepts_only_signal_chat_links() {
         wp_set_current_user( $this->create_dt_user( 'administrator' ) );
         $page = DT_Signal_Bot_Admin_Page::instance();
-        $username_link = 'https://signal.me/#eu/AbC_123-xyz';
+        $encoded = str_repeat( 'Ab1_xY-9', 8 );
+        $username_link = 'https://signal.me/#eu/' . $encoded;
         $save = [ 'dt_signal_bot_save' => 1, 'enabled' => 1, 'code_ttl_hours' => 72 ];
         $this->assertSame( '', DT_Signal_Bot_Settings::bot_link() );
 
@@ -36,13 +37,16 @@ class AdminPageTest extends TestCase {
         }
 
         foreach ( [
-            'http://signal.me/#eu/AbC',
-            'https://signal.me.example.org/#eu/AbC',
-            'https://example.org/https://signal.me/#eu/AbC',
+            'https://signal.me/#eu/username.99',
+            'https://signal.me/#eu/username99',
+            $username_link . 'x',
+            'http://signal.me/#eu/' . $encoded,
+            'https://signal.me.example.org/#eu/' . $encoded,
+            'https://example.org/' . $username_link,
             'https://signal.me/#p/5550100123',
             'https://signal.group/#AbC',
             'javascript:alert(1)',
-            'https://signal.me/#eu/AbC"><script>',
+            $username_link . '"><script>',
         ] as $link ) {
             // A rejected link saves nothing, so the other settings can't change unnoticed.
             $page->process_form( [ 'dt_signal_bot_save' => 1, 'code_ttl_hours' => 5, 'bot_link' => $link ] );

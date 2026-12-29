@@ -75,6 +75,9 @@ class DT_Signal_Bot_Settings {
      * Accepts Signal's own chat links only, since people are told to send their activation code to
      * whoever the link opens: a username link (#eu/...) or a phone number link (#p/+...).
      *
+     * The part after #eu/ is not the username but 48 bytes Signal generates, always 64 base64url
+     * characters. Anything else, such as #eu/name.99, is a link that Signal can't open.
+     *
      * @return string|null The link, '' for an empty value, or null when it isn't valid.
      */
     public static function normalize_bot_link( string $link ): ?string {
@@ -82,7 +85,7 @@ class DT_Signal_Bot_Settings {
         if ( $link === '' ) {
             return '';
         }
-        return preg_match( '~^https://signal\.me/#(eu/[A-Za-z0-9_-]+=*|p/\+[1-9][0-9]{6,14})$~D', $link ) ? $link : null;
+        return preg_match( '~^https://signal\.me/#(eu/[A-Za-z0-9_-]{64}|p/\+[1-9][0-9]{6,14})$~D', $link ) ? $link : null;
     }
 
     public static function session_ttl_seconds(): int {

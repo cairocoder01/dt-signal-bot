@@ -50,7 +50,7 @@ class DT_Signal_Bot_Admin_Page {
                 $old_link = DT_Signal_Bot_Settings::bot_link();
                 if ( !DT_Signal_Bot_Settings::set_bot_link( $post['bot_link'] ) ) {
                     $this->notice_is_error = true;
-                    return __( 'Nothing was saved: the bot\'s Signal link must start with https://signal.me/#eu/ or https://signal.me/#p/+', 'dt-signal-bot' );
+                    return __( 'Nothing was saved: that is not a link Signal can open. A username link has 64 letters and numbers that Signal generates after https://signal.me/#eu/, not the username itself: copy the whole link from Signal. A phone number link looks like https://signal.me/#p/+15550100123.', 'dt-signal-bot' );
                 }
                 if ( DT_Signal_Bot_Settings::bot_link() !== $old_link ) {
                     DT_Signal_Bot_Audit::log( 'settings', 0, 'Bot Signal link changed' );
@@ -121,7 +121,7 @@ class DT_Signal_Bot_Admin_Page {
                         <td><label for="dt-signal-bot-link"><?php esc_html_e( 'Bot\'s Signal link', 'dt-signal-bot' ) ?></label></td>
                         <td>
                             <input type="text" id="dt-signal-bot-link" name="bot_link" class="large-text" placeholder="https://signal.me/#eu/…" value="<?php echo esc_attr( DT_Signal_Bot_Settings::bot_link() ) ?>">
-                            <p class="description"><?php esc_html_e( 'Opens a Signal chat with the bot. When set, a new activation code comes with a message to copy and send to the person. Use the bot account\'s username link (https://signal.me/#eu/…), or https://signal.me/#p/ followed by its phone number, such as +15550100123, which shows the number to everyone who gets the message.', 'dt-signal-bot' ) ?></p>
+                            <p class="description"><?php esc_html_e( 'Opens a Signal chat with the bot. When set, a new activation code comes with a message to copy and send to the person. Use the bot account\'s username link, copied from Signal (https://signal.me/#eu/ and a long code, not the username itself), or https://signal.me/#p/ followed by its phone number, such as +15550100123, which shows the number to everyone who gets the message.', 'dt-signal-bot' ) ?></p>
                         </td>
                     </tr>
                     <tr>
