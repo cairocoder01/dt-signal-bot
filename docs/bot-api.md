@@ -18,15 +18,22 @@ Authorization: Bearer <transfer token>
 - The theme refuses tokens over plain HTTP unless the site has `WP_DEBUG` on or the `dt_disable_site_link_https_check` filter.
 - A request carrying a session token header is a *user* request, never a site link request: don't send both.
 
-### Session token (everything else)
+### Session token (acting as a user)
 
-To call any other DT endpoint as a linked user, send the session token from `/session`:
+To call the DT API as a linked user, send the session token from `/session`:
 
 ```
 X-DT-Signal-Session: <token>
 ```
 
 The request then runs as that user, and DT applies that user's permissions. Tokens last 15 minutes (`expires_at` in the response). They stop working immediately when the user is unlinked or relinked, loses DT access, when an admin revokes all sessions, or when the feature is turned off: treat a 401/403 as "get a new session" once, then as "no longer linked".
+
+A session token reaches only these routes; anything else gets `403 signal_session_route_not_allowed` (a new session won't help, so don't retry it):
+
+- `GET /dt/v1/user/my` and `GET /wp/v2/users/me`
+- everything under `/dt-posts/v2/`
+
+This keeps a leaked token from changing the user's password or email, creating users or changing roles. A plugin can add routes with the `dt_signal_bot_session_routes` filter (route pattern => allowed methods). Never add one that can change credentials.
 
 For `whoami`, `GET /wp-json/dt/v1/user/my` returns the user's `ID` and `display_name`. `GET /wp-json/wp/v2/users/me` also works (DT allows it).
 
@@ -38,6 +45,7 @@ Errors use the WordPress REST format: `{"code": "...", "message": "...", "data":
 |---|---|---|
 | 400 | `invalid_request` | Missing or malformed ACI |
 | 403 | `rest_forbidden` | Not a Signal Bot site link |
+| 403 | `signal_session_route_not_allowed` | A session token was used on a route outside the allowlist |
 | 403 | `activation_failed` | The code didn't work (wrong, expired, used, cancelled, or its user has no DT access: deliberately not distinguished) |
 | 404 | `not_linked` | No active link for this ACI / user |
 | 409 | `aci_already_linked` | The ACI is already linked to another user on this site |

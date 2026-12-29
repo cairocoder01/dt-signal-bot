@@ -117,6 +117,8 @@ class SessionAuthTest extends TestCase {
     public function test_rest_request_detection_from_the_url() {
         remove_filter( 'dt_signal_bot_is_rest_request', '__return_true' );
         $original = $_SERVER['REQUEST_URI'] ?? null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+        $original_script = $_SERVER['SCRIPT_NAME'] ?? null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+        $_SERVER['SCRIPT_NAME'] = '/index.php';
         $rest_path = wp_parse_url( site_url( rest_get_url_prefix() ), PHP_URL_PATH );
         $_SERVER['REQUEST_URI'] = $rest_path . '/dt/v1/user/my';
         $this->assertTrue( DT_Signal_Bot_Session_Auth::is_rest_request() );
@@ -124,7 +126,22 @@ class SessionAuthTest extends TestCase {
         $this->assertFalse( DT_Signal_Bot_Session_Auth::is_rest_request() );
         $_SERVER['REQUEST_URI'] = $rest_path . 'evil/';
         $this->assertFalse( DT_Signal_Bot_Session_Auth::is_rest_request() );
+
+        // rest_route in the query string counts only on the front controller.
+        $_SERVER['REQUEST_URI'] = '/?rest_route=/dt/v1/user/my';
+        $_GET['rest_route'] = '/dt/v1/user/my';
+        $this->assertTrue( DT_Signal_Bot_Session_Auth::is_rest_request() );
+        foreach ( [ '/wp-admin/admin-ajax.php', '/wp-comments-post.php' ] as $script ) {
+            $_SERVER['SCRIPT_NAME'] = $script;
+            $this->assertFalse( DT_Signal_Bot_Session_Auth::is_rest_request(), $script );
+            // A raw path such as /wp-json/../wp-admin/admin-ajax.php.
+            $_SERVER['REQUEST_URI'] = $rest_path . '/..' . $script;
+            $this->assertFalse( DT_Signal_Bot_Session_Auth::is_rest_request(), $script );
+        }
+
+        unset( $_GET['rest_route'] );
         $_SERVER['REQUEST_URI'] = $original;
+        $_SERVER['SCRIPT_NAME'] = $original_script;
     }
 
     /**
@@ -162,5 +179,43 @@ class SessionAuthTest extends TestCase {
         $this->assertSame( 403, $this->dispatch( 'POST', '/dt-signal-bot/v1/lookup', [ 'aci' => $this->aci ] )->get_status() );
         $this->assertSame( 403, $this->dispatch( 'POST', '/dt-signal-bot/v1/users/' . $this->user_id . '/code' )->get_status() );
         $this->assertSame( 403, $this->dispatch( 'DELETE', '/dt-signal-bot/v1/users/' . $this->user_id . '/link' )->get_status() );
+    }
+
+    public function test_session_token_cannot_change_credentials() {
+        $before = get_userdata( $this->user_id );
+        $_SERVER['HTTP_X_DT_SIGNAL_SESSION'] = $this->token();
+        wp_set_current_user( $this->user_id );
+        foreach ( [ '/wp/v2/users/me', '/dt/v1/users/change_password', '/dt/v1/user/update', '/dt/v1/users/create' ] as $route ) {
+            $response = $this->dispatch( 'POST', $route, [ 'password' => 'stolen', 'email' => 'stolen@example.org' ] );
+            $this->assertSame( 403, $response->get_status(), $route );
+            $this->assertSame( 'signal_session_route_not_allowed', $response->get_data()['code'], $route );
+        }
+        clean_user_cache( $this->user_id );
+        $after = get_userdata( $this->user_id );
+        $this->assertSame( $before->user_pass, $after->user_pass );
+        $this->assertSame( $before->user_email, $after->user_email );
+    }
+
+    public function test_session_routes_are_an_allowlist() {
+        $allowed = [ DT_Signal_Bot_Session_Auth::class, 'is_route_allowed' ];
+        $this->assertTrue( $allowed( 'GET', '/dt/v1/user/my' ) );
+        $this->assertTrue( $allowed( 'GET', '/dt-posts/v2/contacts/' ) );
+        $this->assertTrue( $allowed( 'POST', '/dt-posts/v2/contacts/12/comments' ) );
+        $this->assertFalse( $allowed( 'GET', '/dt/v1/users/get_users' ) );
+        $this->assertFalse( $allowed( 'GET', '/x/dt-posts/v2/contacts' ) );
+        $this->assertFalse( $allowed( 'PUT', '/wp/v2/users/me' ) );
+
+        add_filter( 'dt_signal_bot_session_routes', function ( $routes ) {
+            $routes['/my-plugin/v1/notes'] = [ 'POST' ];
+            return $routes;
+        } );
+        $this->assertTrue( $allowed( 'POST', '/my-plugin/v1/notes' ) );
+        $this->assertFalse( $allowed( 'GET', '/my-plugin/v1/notes' ) );
+    }
+
+    public function test_requests_without_a_session_token_are_not_restricted() {
+        wp_set_current_user( $this->user_id );
+        $response = $this->dispatch( 'POST', '/wp/v2/users/me', [ 'first_name' => 'Changed' ] );
+        $this->assertSame( 200, $response->get_status() );
     }
 }

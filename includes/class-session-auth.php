@@ -8,13 +8,56 @@ if ( ! defined( 'ABSPATH' ) ) { exit; } // Exit if accessed directly
  * A separate header (not Authorization) keeps it apart from the site link Bearer check in the
  * theme's restrict-rest-api.php. A request that already has a user (a login cookie) keeps it.
  *
- * Nothing here may call wp_get_current_user() or current_user_can(), directly or through the
+ * A request with the header can only reach the routes in is_route_allowed(). Otherwise a leaked
+ * token could set the user's password (POST /wp/v2/users/me, /dt/v1/users/change_password) and
+ * turn 15 minutes of access into a login that survives unlinking and revoking sessions.
+ *
+ * Nothing determine_current_user() uses may call wp_get_current_user() or current_user_can(), directly or through the
  * activity log: they would re-enter `determine_current_user`.
  */
 class DT_Signal_Bot_Session_Auth {
 
     public static function register(): void {
         add_filter( 'determine_current_user', [ __CLASS__, 'determine_current_user' ], 30 );
+        // Not rest_pre_dispatch: that one is skipped for the requests inside a /batch/v1 call.
+        add_filter( 'rest_request_before_callbacks', [ __CLASS__, 'restrict_routes' ], 5, 3 );
+    }
+
+    /**
+     * Refuses session token requests to any route the bot has no need for.
+     *
+     * @param WP_REST_Response|WP_Error|mixed $response
+     * @param array $handler
+     * @param WP_REST_Request $request
+     * @return WP_REST_Response|WP_Error|mixed
+     */
+    public static function restrict_routes( $response, $handler, $request ) {
+        if ( is_wp_error( $response ) || self::header_token() === null ) {
+            return $response;
+        }
+        if ( self::is_route_allowed( $request->get_method(), $request->get_route() ) ) {
+            return $response;
+        }
+        return new WP_Error( 'signal_session_route_not_allowed', 'This route is not available with a Signal session.', [ 'status' => 403 ] );
+    }
+
+    /**
+     * An allowlist, so account and credential routes added by WordPress, the theme or another
+     * plugin are refused by default. Add routes with the `dt_signal_bot_session_routes` filter.
+     */
+    public static function is_route_allowed( string $method, string $route ): bool {
+        // Route pattern (matched against the whole route) => allowed methods.
+        $allowed = apply_filters( 'dt_signal_bot_session_routes', [
+            '/dt/v1/user/my' => [ 'GET', 'HEAD' ],
+            '/wp/v2/users/me' => [ 'GET', 'HEAD' ],
+            '/dt-posts/v2/.+' => [ 'GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE' ],
+        ] );
+        foreach ( (array) $allowed as $pattern => $methods ) {
+            if ( in_array( strtoupper( $method ), (array) $methods, true ) && preg_match( '@^' . $pattern . '$@D', untrailingslashit( $route ) ) ) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -49,11 +92,17 @@ class DT_Signal_Bot_Session_Auth {
     /**
      * Works before the REST_REQUEST constant is defined, since the current user can be determined
      * early in the request.
+     *
+     * The URL only counts when WordPress's front controller is handling it: `?rest_route=` on
+     * admin-ajax.php or wp-comments-post.php isn't a REST request, and restrict_routes() would
+     * never see it.
      */
     public static function is_rest_request(): bool {
         $is_rest = false;
         if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
             $is_rest = true;
+        } elseif ( !self::is_front_controller() ) {
+            $is_rest = false;
         } elseif ( !empty( $_GET['rest_route'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
             $is_rest = true;
         } elseif ( isset( $_SERVER['REQUEST_URI'] ) && function_exists( 'rest_get_url_prefix' ) ) {
@@ -63,5 +112,10 @@ class DT_Signal_Bot_Session_Auth {
             $is_rest = $rest_path !== '' && ( $path === $rest_path || strpos( $path, $rest_path . '/' ) === 0 );
         }
         return (bool) apply_filters( 'dt_signal_bot_is_rest_request', $is_rest );
+    }
+
+    private static function is_front_controller(): bool {
+        $script = isset( $_SERVER['SCRIPT_NAME'] ) ? sanitize_text_field( wp_unslash( $_SERVER['SCRIPT_NAME'] ) ) : '';
+        return !is_admin() && basename( $script ) === 'index.php';
     }
 }

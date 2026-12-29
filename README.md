@@ -8,7 +8,7 @@ Core DT site links authenticate a *site*, not a *user*. This plugin adds what th
 
 - A site link connection type, **Signal Bot**, that grants no post capabilities of its own.
 - One-time **activation codes**: an admin (or the user) creates a code on the user's page, passes it on in person or over a trusted channel, and the user sends it to the bot on Signal. The bot links their Signal account (by ACI, never by phone number). Works for users who never log in to DT.
-- Short-lived per-user **session tokens** (15 minutes, HMAC-signed) that the bot sends in an `X-DT-Signal-Session` header to call any DT REST endpoint as that user.
+- Short-lived per-user **session tokens** (15 minutes, HMAC-signed) that the bot sends in an `X-DT-Signal-Session` header to read and update DT records as that user. They can't reach account or credential endpoints.
 - A **link events** feed so the bot drops access and tells a Signal account when it's unlinked.
 - Rate limits on activation (per Signal account and per site link) and session issuing, DT activity log entries for every step, and an admin switch to turn it all off.
 
