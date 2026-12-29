@@ -55,6 +55,9 @@ class DT_Signal_Bot_UI {
             'root' => esc_url_raw( rest_url( 'dt-signal-bot/v1/' ) ),
             'nonce' => wp_create_nonce( 'wp_rest' ),
             'current_user_id' => get_current_user_id(),
+            'bot_link' => DT_Signal_Bot_Settings::bot_link(),
+            // Stored HTML-escaped; the panel only ever uses it as text.
+            'site_name' => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
             'translations' => self::translations(),
         ] );
     }
@@ -81,6 +84,18 @@ class DT_Signal_Bot_UI {
             'code_expires' => __( 'Expires %s.', 'dt-signal-bot' ),
             'code_warning' => __( 'This code is shown only once. Give it to the person in person or over a channel you trust, never through the Signal bot itself. They link their account by sending this code to the bot on Signal.', 'dt-signal-bot' ),
             'code_warning_self' => __( 'This code is shown only once. Send it to the Signal bot from the Signal account you want to link.', 'dt-signal-bot' ),
+            'message_label' => __( 'Message to send', 'dt-signal-bot' ),
+            /* translators: 1: site name, 2: link to the bot on Signal, 3: activation code, 4: expiry date and time */
+            'message' => __( 'You can now use %1$s through Signal.
+
+1. Open this link to message the bot: %2$s
+2. Send it this code: %3$s
+
+The code works once and expires %4$s. Don\'t share it with anyone.', 'dt-signal-bot' ),
+            'copy_message' => __( 'Copy message', 'dt-signal-bot' ),
+            'copied' => __( 'Copied', 'dt-signal-bot' ),
+            'copy_failed' => __( 'Could not copy. Select the message and copy it yourself.', 'dt-signal-bot' ),
+            'open_signal' => __( 'Open the bot in Signal', 'dt-signal-bot' ),
             'error' => __( 'Something went wrong. Please try again.', 'dt-signal-bot' ),
         ];
     }

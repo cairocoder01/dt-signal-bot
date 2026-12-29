@@ -38,9 +38,10 @@
 
   function sprintf(template, ...values) {
     let i = 0;
-    return template
-      .replace(/%(\d+)\$s/g, (m, n) => values[Number(n) - 1])
-      .replace(/%s/g, () => values[i++]);
+    // One pass, so a "%s" inside a value (such as the site name) is left alone.
+    return template.replace(/%(?:(\d+)\$)?s/g, (m, n) =>
+      n ? values[Number(n) - 1] : values[i++],
+    );
   }
 
   function el(tag, attrs, children) {
@@ -85,6 +86,64 @@
       default:
         return t.status_none;
     }
+  }
+
+  // navigator.clipboard only exists on HTTPS pages, so fall back to copying the selection.
+  function copyFrom(textarea) {
+    const copySelection = () => {
+      textarea.focus();
+      textarea.select();
+      return document.execCommand('copy');
+    };
+    if (!navigator.clipboard) {
+      return Promise.resolve(copySelection());
+    }
+    return navigator.clipboard
+      .writeText(textarea.value)
+      .then(() => true, copySelection);
+  }
+
+  /** The message an admin can send to the person, with the bot's link and the code. */
+  function messageToSend(newCode) {
+    const textarea = el('textarea', {
+      class: 'dt-signal-bot-message',
+      readonly: 'readonly',
+      rows: '8',
+    });
+    textarea.value = sprintf(
+      t.message,
+      dtSignalBot.site_name,
+      dtSignalBot.bot_link,
+      newCode.code,
+      formatDate(newCode.expires_at),
+    );
+    const result = el('span', { role: 'status' });
+    const copy = el('button', {
+      type: 'button',
+      class: 'button dt-signal-bot-copy',
+      style: 'margin: 0 0.5rem 0 0',
+      text: t.copy_message,
+      onClick: () =>
+        copyFrom(textarea).then((copied) => {
+          result.textContent = copied ? t.copied : t.copy_failed;
+        }),
+    });
+    return el('div', {}, [
+      el('label', {}, [el('span', { text: t.message_label }), textarea]),
+      copy,
+      result,
+    ]);
+  }
+
+  function openSignalLink() {
+    return el('a', {
+      class: 'button dt-signal-bot-open',
+      style: 'margin-bottom: 0',
+      href: dtSignalBot.bot_link,
+      target: '_blank',
+      rel: 'noopener noreferrer',
+      text: t.open_signal,
+    });
   }
 
   function render(container, userId) {
@@ -137,6 +196,8 @@
               text: sprintf(t.code_expires, formatDate(newCode.expires_at)),
             }),
             el('p', { text: isSelf ? t.code_warning_self : t.code_warning }),
+            dtSignalBot.bot_link &&
+              (isSelf ? openSignalLink() : messageToSend(newCode)),
           ]),
         );
       }

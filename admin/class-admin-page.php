@@ -9,6 +9,9 @@ class DT_Signal_Bot_Admin_Page {
 
     public $token = 'dt_signal_bot';
 
+    /** Whether the notice process_form() returned is about a problem. */
+    public $notice_is_error = false;
+
     private static $_instance = null;
     public static function instance() {
         if ( is_null( self::$_instance ) ) {
@@ -38,10 +41,21 @@ class DT_Signal_Bot_Admin_Page {
      * @return string|null A notice to show, or null when nothing was submitted.
      */
     public function process_form( array $post ): ?string {
+        $this->notice_is_error = false;
         if ( !current_user_can( 'manage_dt' ) ) {
             return null;
         }
         if ( isset( $post['dt_signal_bot_save'] ) ) {
+            if ( isset( $post['bot_link'] ) ) {
+                $old_link = DT_Signal_Bot_Settings::bot_link();
+                if ( !DT_Signal_Bot_Settings::set_bot_link( $post['bot_link'] ) ) {
+                    $this->notice_is_error = true;
+                    return __( 'Nothing was saved: that is not a link Signal can open. A username link has 64 letters and numbers that Signal generates after https://signal.me/#eu/, not the username itself: copy the whole link from Signal. A phone number link looks like https://signal.me/#p/+15550100123.', 'dt-signal-bot' );
+                }
+                if ( DT_Signal_Bot_Settings::bot_link() !== $old_link ) {
+                    DT_Signal_Bot_Audit::log( 'settings', 0, 'Bot Signal link changed' );
+                }
+            }
             $was_enabled = DT_Signal_Bot_Settings::is_enabled();
             $enabled = !empty( $post['enabled'] );
             DT_Signal_Bot_Settings::set_enabled( $enabled );
@@ -71,6 +85,7 @@ class DT_Signal_Bot_Admin_Page {
                 'dt_signal_bot_rotate' => isset( $_POST['dt_signal_bot_rotate'] ) ? 1 : null,
                 'enabled' => !empty( $_POST['enabled'] ),
                 'code_ttl_hours' => isset( $_POST['code_ttl_hours'] ) ? absint( wp_unslash( $_POST['code_ttl_hours'] ) ) : null,
+                'bot_link' => isset( $_POST['bot_link'] ) ? sanitize_text_field( wp_unslash( $_POST['bot_link'] ) ) : null,
             ];
             $notice = $this->process_form( array_filter( $post, function ( $v ) {
                 return $v !== null;
@@ -80,7 +95,7 @@ class DT_Signal_Bot_Admin_Page {
         <div class="wrap">
             <h2><?php esc_html_e( 'Signal Bot', 'dt-signal-bot' ) ?></h2>
             <?php if ( $notice ) : ?>
-                <div class="notice notice-success"><p><?php echo esc_html( $notice ) ?></p></div>
+                <div class="notice <?php echo esc_attr( $this->notice_is_error ? 'notice-error' : 'notice-success' ) ?>"><p><?php echo esc_html( $notice ) ?></p></div>
             <?php endif; ?>
 
             <form method="post">
@@ -100,6 +115,13 @@ class DT_Signal_Bot_Admin_Page {
                         <td>
                             <input type="number" id="dt-signal-bot-ttl" name="code_ttl_hours" min="1" max="<?php echo esc_attr( DT_Signal_Bot_Settings::MAX_CODE_TTL_HOURS ) ?>" value="<?php echo esc_attr( DT_Signal_Bot_Settings::code_ttl_hours() ) ?>">
                             <p class="description"><?php esc_html_e( 'Default 72 hours, at most 7 days (168 hours).', 'dt-signal-bot' ) ?></p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><label for="dt-signal-bot-link"><?php esc_html_e( 'Bot\'s Signal link', 'dt-signal-bot' ) ?></label></td>
+                        <td>
+                            <input type="text" id="dt-signal-bot-link" name="bot_link" class="large-text" placeholder="https://signal.me/#eu/…" value="<?php echo esc_attr( DT_Signal_Bot_Settings::bot_link() ) ?>">
+                            <p class="description"><?php esc_html_e( 'Opens a Signal chat with the bot. When set, a new activation code comes with a message to copy and send to the person. Use the bot account\'s username link, copied from Signal (https://signal.me/#eu/ and a long code, not the username itself), or https://signal.me/#p/ followed by its phone number, such as +15550100123, which shows the number to everyone who gets the message.', 'dt-signal-bot' ) ?></p>
                         </td>
                     </tr>
                     <tr>
