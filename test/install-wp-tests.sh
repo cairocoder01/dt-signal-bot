@@ -17,8 +17,8 @@ TMPDIR=${TMPDIR-/tmp}
 TMPDIR=$(echo $TMPDIR | sed -e "s/\/$//")
 WP_TESTS_DIR=${WP_TESTS_DIR-$TMPDIR/wordpress-tests-lib}
 WP_CORE_DIR=${WP_CORE_DIR-$TMPDIR/wordpress}
-WP_THEME_DIR=${WP_THEME_DIR-$TMPDIR/wordpress/wp-content/themes}
-WP_PLUGINS_DIR=${WP_PLUGINS_DIR-$TMPDIR/wordpress/wp-content/plugins}
+WP_THEME_DIR=${WP_THEME_DIR-${WP_CORE_DIR%/}/wp-content/themes}
+WP_PLUGINS_DIR=${WP_PLUGINS_DIR-${WP_CORE_DIR%/}/wp-content/plugins}
 
 download() {
     if [ `which curl` ]; then
@@ -151,6 +151,16 @@ install_db() {
 }
 
 install_theme() {
+    # DT_THEME_SOURCE=/path/to/disciple-tools-theme tests against a local checkout instead of
+    # the latest release.
+    if [ -n "${DT_THEME_SOURCE:-}" ]; then
+        rm -rf $WP_THEME_DIR/disciple-tools-theme
+        ln -s "$DT_THEME_SOURCE" $WP_THEME_DIR/disciple-tools-theme
+        return
+    fi
+    if [ -f $WP_THEME_DIR/disciple-tools-theme/style.css ] && [ "${DT_THEME_REFRESH:-}" != "1" ]; then
+        return
+    fi
     DOWNLOAD_URL=$(curl -sL https://api.github.com/repos/DiscipleTools/disciple-tools-theme/releases/latest | jq -r '.assets[].browser_download_url')
     curl -s -L --create-dirs "$DOWNLOAD_URL"  -o disciple-tools-theme.zip
     rm -rf $WP_THEME_DIR/disciple-tools-theme
@@ -159,7 +169,8 @@ install_theme() {
 }
 
 install_plugin() {
-    ln -sf $PLUGIN_DIR $WP_PLUGINS_DIR/.
+    mkdir -p $WP_PLUGINS_DIR
+    ln -sfn $PLUGIN_DIR $WP_PLUGINS_DIR/$(basename $PLUGIN_DIR)
 }
 
 install_wp

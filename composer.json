@@ -2,11 +2,21 @@
     "require-dev": {
         "dealerdirect/phpcodesniffer-composer-installer": "^1.2",
         "wp-coding-standards/wpcs": "^3.4.1",
-        "squizlabs/php_codesniffer": "^3.13.6"
+        "squizlabs/php_codesniffer": "^3.13.6",
+        "phpunit/phpunit": "^9.6",
+        "yoast/phpunit-polyfills": "^4.0"
+    },
+    "scripts": {
+        "lint": "./test/test_phpcs.sh",
+        "lint-fix": "vendor/bin/phpcbf",
+        "test": "./test/run-tests.sh",
+        "test:multi": "./test/run-tests.sh --multisite",
+        "test:clean": "./test/run-tests.sh clean"
     },
     "config": {
         "allow-plugins": {
             "dealerdirect/phpcodesniffer-composer-installer": true
-        }
+        },
+        "process-timeout": 0
     }
 }
