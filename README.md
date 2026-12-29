@@ -1,60 +1,54 @@
-![Build Status](https://github.com/DiscipleTools/disciple-tools-plugin-starter-template/actions/workflows/ci.yml/badge.svg?branch=master)
-## Dev notes, delete me:
-This is a starter plugin to jumpstart your work with Disciple.Tools.
-Click the "Use this template" button above.
-See instructions for refactoring and getting started in the [wiki](https://github.com/DiscipleTools/disciple-tools-plugin-starter-template/wiki)
-See instructions for creating releases and publishing your plugin: [wiki](https://github.com/DiscipleTools/disciple-tools-plugin-starter-template/wiki)
-In order to display the banner correctly on the Disciple.Tools Community Plugins Site, don't change the 'Plugin Banner' text on line 12; only the URL.
+![Build Status](https://github.com/cairocoder01/dt-signal-bot/actions/workflows/ci.yml/badge.svg?branch=master)
 
-## readme format:
+# Disciple.Tools - Signal Bot
 
-![Plugin Banner](https://raw.githubusercontent.com/DiscipleTools/disciple-tools-plugin-starter-template/master/documentation/banner.png)
+Companion plugin for [dt-signal-bot-server](https://github.com/cairocoder01/dt-signal-bot-server), a Signal bot that lets Disciple.Tools users work with their DT site by text message.
 
-# Disciple.Tools - Plugin Starter Template
+Core DT site links authenticate a *site*, not a *user*. This plugin adds what the bot needs to act **as a specific user**, so DT's normal permission checks apply to that user:
 
-Description Description Description Description Description Description Description
-Description Description Description Description Description Description Description
-
-## Purpose
-
-Purpose purpose purpose purpose purpose purpose purpose purpose purpose purpose purpose
-Purpose purpose purpose purpose purpose purpose purpose purpose purpose purpose purpose
-
-Purpose purpose purpose purpose purpose purpose purpose purpose purpose purpose purpose
-Purpose purpose purpose purpose purpose purpose purpose purpose purpose purpose purpose
-
-## Usage
-
-#### Will Do
-
-- Item
-- Item
-- Item
-
-#### Will Not Do
-
-- Item
-- Item
+- A site link connection type, **Signal Bot**, that grants no post capabilities of its own.
+- One-time **activation codes**: an admin (or the user) creates a code on the user's page, passes it on in person or over a trusted channel, and the user sends it to the bot on Signal. The bot links their Signal account (by ACI, never by phone number). Works for users who never log in to DT.
+- Short-lived per-user **session tokens** (15 minutes, HMAC-signed) that the bot sends in an `X-DT-Signal-Session` header to call any DT REST endpoint as that user.
+- A **link events** feed so the bot drops access and tells a Signal account when it's unlinked.
+- Rate limits on activation (per Signal account and per site link) and session issuing, DT activity log entries for every step, and an admin switch to turn it all off.
 
 ## Requirements
 
-- Disciple.Tools Theme installed on a Wordpress Server
+- Disciple.Tools theme 1.19 or later
+- PHP 8.2+
+- HTTPS (the theme refuses site link tokens over plain HTTP unless `WP_DEBUG` is on)
 
-## Installing
+## Setup
 
-- Install as a standard Disciple.Tools/Wordpress plugin in the system Admin/Plugins area.
-- Requires the user role of Administrator.
+1. Install and activate the plugin.
+2. **Admin → Site Links**: add a site link with connection type **Signal Bot**. Restrict it to the bot server's IP address if you can. Give the bot server the token and both site values exactly as entered.
+3. **Extensions (D.T) → Signal Bot**: check that the bot is enabled and set how long activation codes last (default 72 hours, at most 7 days).
+4. In **User Management**, open a user and use **Link Signal** to create an activation code. The code is shown once. Users can also link themselves from their **Settings** page.
+
+### Who can link users
+
+Administrators get the `manage_signal_bot` capability. User managers, dispatchers and other roles don't, unless an admin grants it on the roles screen. Users who aren't administrators can't link administrators. Anyone with `manage_signal_bot` can link their own Signal account to another user and act as them, so grant it only to people already trusted with those users' data.
+
+Deleting a user, removing them from the site or removing all their DT roles unlinks them.
+
+## For the bot
+
+The REST API the bot uses (activate, lookup, session, link events) is described in [docs/bot-api.md](docs/bot-api.md).
+
+## Development
+
+```bash
+composer install
+composer lint          # PHPCS
+composer test          # PHPUnit, single site
+composer test:multi    # PHPUnit, multisite (CI runs both)
+composer test:clean    # remove the test WordPress install and database container
+```
+
+`composer test` runs [test/run-tests.sh](test/run-tests.sh), which needs Docker and Subversion. On first run it starts a MariaDB container (`dt-signal-bot-test-db`, port 33317), downloads WordPress, the WordPress test library and the latest DT theme release into `$TMPDIR/dt-signal-bot-tests`, and symlinks this checkout in as the plugin. Later runs reuse all of that and take a few seconds. Extra arguments go to PHPUnit (`composer test -- --filter Activation`). Set `DT_THEME_SOURCE=/path/to/disciple-tools-theme` to test against a local theme checkout.
+
+Tests live in `test/*Test.php`. They run against the real theme: site link requests go through the theme's own transfer token check (`Site_Link_System::verify_transfer_token`), and REST requests are dispatched through `WP_REST_Server`. See `test/testcase.php` for the helpers.
 
 ## Contribution
 
-Contributions welcome. You can report issues and bugs in the
-[Issues](https://github.com/DiscipleTools/disciple-tools-plugin-starter-template/issues) section of the repo. You can present ideas
-in the [Discussions](https://github.com/DiscipleTools/disciple-tools-plugin-starter-template/discussions) section of the repo. And
-code contributions are welcome using the [Pull Request](https://github.com/DiscipleTools/disciple-tools-plugin-starter-template/pulls)
-system for git. For a more details on contribution see the
-[contribution guidelines](https://github.com/DiscipleTools/disciple-tools-plugin-starter-template/blob/master/CONTRIBUTING.md).
-
-
-## Screenshots
-
-![screenshot](documentation/community/starter-banners/banner-blue-green.png)
+Contributions welcome. You can report issues and bugs in the [Issues](https://github.com/cairocoder01/dt-signal-bot/issues) section of the repo. You can contribute code with a pull request.
