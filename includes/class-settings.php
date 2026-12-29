@@ -17,6 +17,7 @@ class DT_Signal_Bot_Settings {
 
     const OPTION_ENABLED = 'dt_signal_bot_enabled';
     const OPTION_CODE_TTL_HOURS = 'dt_signal_bot_code_ttl_hours';
+    const OPTION_BOT_LINK = 'dt_signal_bot_link';
     const OPTION_SESSION_SECRET = 'dt_signal_bot_session_secret';
 
     const DEFAULT_CODE_TTL_HOURS = 72;
@@ -49,6 +50,39 @@ class DT_Signal_Bot_Settings {
             return self::DEFAULT_CODE_TTL_HOURS;
         }
         return min( $hours, self::MAX_CODE_TTL_HOURS );
+    }
+
+    /**
+     * The signal.me link that opens a chat with the bot, or '' when it isn't set.
+     */
+    public static function bot_link(): string {
+        return self::normalize_bot_link( (string) get_option( self::OPTION_BOT_LINK, '' ) ) ?? '';
+    }
+
+    /**
+     * @return bool False when the link isn't valid; the saved link is then kept.
+     */
+    public static function set_bot_link( string $link ): bool {
+        $link = self::normalize_bot_link( $link );
+        if ( $link === null ) {
+            return false;
+        }
+        update_option( self::OPTION_BOT_LINK, $link );
+        return true;
+    }
+
+    /**
+     * Accepts Signal's own chat links only, since people are told to send their activation code to
+     * whoever the link opens: a username link (#eu/...) or a phone number link (#p/+...).
+     *
+     * @return string|null The link, '' for an empty value, or null when it isn't valid.
+     */
+    public static function normalize_bot_link( string $link ): ?string {
+        $link = trim( $link );
+        if ( $link === '' ) {
+            return '';
+        }
+        return preg_match( '~^https://signal\.me/#(eu/[A-Za-z0-9_-]+=*|p/\+[1-9][0-9]{6,14})$~D', $link ) ? $link : null;
     }
 
     public static function session_ttl_seconds(): int {

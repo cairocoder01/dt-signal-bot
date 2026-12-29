@@ -23,7 +23,8 @@ Core DT site links authenticate a *site*, not a *user*. This plugin adds what th
 1. Install and activate the plugin.
 2. **Admin → Site Links**: add a site link with connection type **Signal Bot**. Restrict it to the bot server's IP address if you can. Give the bot server the token and both site values exactly as entered.
 3. **Extensions (D.T) → Signal Bot**: check that the bot is enabled and set how long activation codes last (default 72 hours, at most 7 days).
-4. In **User Management**, open a user and use **Link Signal** to create an activation code. The code is shown once. Users can also link themselves from their **Settings** page.
+   Set the **Bot's Signal link** too, so each new code comes with a message to copy and send. Use the bot account's username link (`https://signal.me/#eu/…`), or `https://signal.me/#p/+15550100123` with its phone number, which shows the number to everyone who gets the message.
+4. In **User Management**, open a user and use **Link Signal** to create an activation code. The code is shown once. **Copy message** copies the bot's link, the code and what to do with them: send it over a channel you trust, because whoever sends the code to the bot first is linked as that user. Users can also link themselves from their **Settings** page.
 
 ### Who can link users
 

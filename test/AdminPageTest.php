@@ -22,6 +22,40 @@ class AdminPageTest extends TestCase {
         $this->assertSame( 168, DT_Signal_Bot_Settings::code_ttl_hours() );
     }
 
+    public function test_bot_link_accepts_only_signal_chat_links() {
+        wp_set_current_user( $this->create_dt_user( 'administrator' ) );
+        $page = DT_Signal_Bot_Admin_Page::instance();
+        $username_link = 'https://signal.me/#eu/AbC_123-xyz';
+        $save = [ 'dt_signal_bot_save' => 1, 'enabled' => 1, 'code_ttl_hours' => 72 ];
+        $this->assertSame( '', DT_Signal_Bot_Settings::bot_link() );
+
+        foreach ( [ 'https://signal.me/#p/+15550100123', $username_link ] as $link ) {
+            $page->process_form( $save + [ 'bot_link' => " $link " ] );
+            $this->assertFalse( $page->notice_is_error );
+            $this->assertSame( $link, DT_Signal_Bot_Settings::bot_link() );
+        }
+
+        foreach ( [
+            'http://signal.me/#eu/AbC',
+            'https://signal.me.example.org/#eu/AbC',
+            'https://example.org/https://signal.me/#eu/AbC',
+            'https://signal.me/#p/5550100123',
+            'https://signal.group/#AbC',
+            'javascript:alert(1)',
+            'https://signal.me/#eu/AbC"><script>',
+        ] as $link ) {
+            // A rejected link saves nothing, so the other settings can't change unnoticed.
+            $page->process_form( [ 'dt_signal_bot_save' => 1, 'code_ttl_hours' => 5, 'bot_link' => $link ] );
+            $this->assertTrue( $page->notice_is_error, $link );
+            $this->assertSame( $username_link, DT_Signal_Bot_Settings::bot_link(), $link );
+            $this->assertTrue( DT_Signal_Bot_Settings::is_enabled(), $link );
+            $this->assertSame( 72, DT_Signal_Bot_Settings::code_ttl_hours(), $link );
+        }
+
+        $page->process_form( $save + [ 'bot_link' => '' ] );
+        $this->assertSame( '', DT_Signal_Bot_Settings::bot_link() );
+    }
+
     public function test_revoke_all_sessions() {
         wp_set_current_user( $this->create_dt_user( 'administrator' ) );
         $user_id = $this->create_dt_user();
