@@ -9,6 +9,10 @@
 
   const t = dtSignalBot.translations;
 
+  // The latest render of each container. User Management reuses one container for every user, so a
+  // slow response for the previous user must not replace the panel of the one shown now.
+  const latestRender = new WeakMap();
+
   function api(method, path) {
     return fetch(dtSignalBot.root + path, {
       method,
@@ -85,9 +89,15 @@
 
   function render(container, userId) {
     const isSelf = Number(userId) === Number(dtSignalBot.current_user_id);
+    const thisRender = {};
+    latestRender.set(container, thisRender);
+    const isStale = () => latestRender.get(container) !== thisRender;
     container.textContent = t.loading;
 
     function show(status, newCode) {
+      if (isStale()) {
+        return;
+      }
       container.textContent = '';
       container.appendChild(
         el('p', { class: 'dt-signal-bot-status', text: statusText(status) }),
@@ -191,6 +201,9 @@
     function run(promise) {
       container.querySelectorAll('button').forEach((b) => (b.disabled = true));
       return promise.catch((error) => {
+        if (isStale()) {
+          return;
+        }
         container.appendChild(
           el('p', {
             class: 'dt-signal-bot-error',
